@@ -46,6 +46,7 @@ async def env():
     try:
         yield {
             "primary": primary_http,
+            "primary_app": primary_app,
             "replica": replica_http,
             "replica_app": replica_app,
             "worker": replica_app.state.worker,

@@ -32,15 +32,19 @@ async def create_commit(payload: CommitRequest, request: Request) -> CommitRespo
     return CommitResponse(commit=seq, change_count=len(changes))
 
 
-@router.get("/internal/commits")
-async def internal_commits(request: Request, after: int = 0, limit: int = 100):
-    """副本回放线程按提交顺序拉取每笔原始改动。"""
+@router.get("/internal/replay-batch")
+async def internal_replay_batch(request: Request, after: int = 0, limit: int = 100):
+    """副本每轮回放前的接续核对依据 + 待回放批次。
+
+    主库截至 after 的整段历史链摘要与 after 之后的提交批次在同一只读事务
+    （同一读快照）里取出，副本据此先核对历史、核对通过后直接回放本批次。
+    """
     settings = _settings(request)
     loop = asyncio.get_running_loop()
-    commits = await loop.run_in_executor(
-        None, db.fetch_commits_after_path, settings.db_path, after, limit
+    batch = await loop.run_in_executor(
+        None, db.fetch_replay_batch_path, settings.db_path, after, limit
     )
-    return {"after": after, "limit": limit, "commits": commits}
+    return batch
 
 
 @router.get("/internal/watermark")

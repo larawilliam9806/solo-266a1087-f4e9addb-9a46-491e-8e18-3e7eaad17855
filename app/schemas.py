@@ -54,6 +54,11 @@ class ProgressResponse(BaseModel):
     latest_commit: int
     replayed_commit: int | None = None
     lag: int | None = None
+    # 副本回放接续核对结论：
+    # ok / history_diverged / primary_behind / check_failed（主库角色为 null）
+    verification_status: str | None = None
+    verification_detail: str | None = None
+    verification_at_seq: int | None = None
 
 
 class HealthResponse(BaseModel):

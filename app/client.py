@@ -41,13 +41,18 @@ class PrimaryClient:
             await client.aclose()
         self._clients.clear()
 
-    async def fetch_commits(self, last_seq: int, limit: int) -> list[dict[str, Any]]:
+    async def reset_clients(self) -> None:
+        """丢弃按事件循环缓存的 httpx 客户端（替换 transport 后调用）。"""
+        await self.aclose()
+
+    async def fetch_replay_batch(self, last_seq: int, limit: int) -> dict[str, Any]:
+        """一次请求取回同一读快照里的核对依据（链摘要）与待回放批次。"""
         resp = await self._client().get(
-            "/internal/commits",
+            "/internal/replay-batch",
             params={"after": last_seq, "limit": limit},
         )
         resp.raise_for_status()
-        return resp.json()["commits"]
+        return resp.json()
 
     async def primary_latest(self) -> int:
         resp = await self._client().get("/internal/watermark")
@@ -66,10 +71,10 @@ class PrimaryClient:
 
     # -- 供回放线程在其私有事件循环里同步调用 --------------------------------
 
-    def fetch_commits_sync(
+    def fetch_replay_batch_sync(
         self, loop: "asyncio.AbstractEventLoop", last_seq: int, limit: int
-    ) -> list[dict[str, Any]]:
+    ) -> dict[str, Any]:
         future = asyncio.run_coroutine_threadsafe(
-            self.fetch_commits(last_seq, limit), loop
+            self.fetch_replay_batch(last_seq, limit), loop
         )
         return future.result()

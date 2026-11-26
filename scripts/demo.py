@@ -96,7 +96,9 @@ def main() -> int:
         print("5. 副本追平后回到 replica：")
         time.sleep(2.2)
         print("  ->", call("GET", f"{r}/devices/params?device_id=DEV-3&min_commit={c2['commit']}")[1])
-        print("  progress ->", call("GET", f"{r}/progress")[1])
+        progress = call("GET", f"{r}/progress")[1]
+        print("  progress ->", progress)
+        assert progress["verification_status"] == "ok", progress
         return 0
     finally:
         for proc in procs:

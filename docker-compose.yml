@@ -24,7 +24,8 @@ services:
       APP_ROLE: replica
       DB_PATH: /data/replica.db
       PRIMARY_URL: http://primary:8000
-      # 副本每轮最多追几笔提交（按提交顺序回放每笔原始改动）
+      # 副本每轮最多追几笔提交（按提交顺序回放每笔原始改动）；
+      # 每轮回放前自动核对两边截至副本进度的历史链摘要，分叉即停住回放
       REPLICA_MAX_CATCHUP: "2"
       REPLICA_POLL_INTERVAL: "0.2"
       # 想看明显的副本滞后 / 等待效果可调大，例如 "0.5"

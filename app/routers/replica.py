@@ -102,21 +102,38 @@ async def progress(request: Request) -> ProgressResponse:
     settings = _settings(request)
     loop = asyncio.get_running_loop()
 
-    def _replica_seq() -> int:
+    def _replica_state() -> tuple[int, dict]:
         with db.session(settings.db_path) as conn:
-            return db.replica_last_seq(conn)
+            return db.replica_last_seq(conn), db.read_verdict(conn)
 
-    replayed = await loop.run_in_executor(None, _replica_seq)
+    replayed, verdict = await loop.run_in_executor(None, _replica_state)
     try:
         latest = await request.app.state.primary_client.primary_latest()
+        primary_unreachable = False
     except Exception:
         latest = replayed
+        primary_unreachable = True
+
+    status = verdict["status"]
+    detail = verdict["detail"]
+    # 持久化结论由回放线程每轮更新；这里用水位请求的实时结果补齐轮询间隔内的
+    # 展示窗口（仅影响本次响应，落库状态仍以回放线程的核对结论为准）
+    if status == "ok":
+        if primary_unreachable:
+            status = "check_failed"
+            detail = "主库当前不可达，等待回放线程下轮核对"
+        elif latest < replayed:
+            status = "primary_behind"
+            detail = f"主库最大提交号 {latest} 落后于副本进度 {replayed}"
     return ProgressResponse(
         role=settings.role,
         db_path=settings.db_path,
         latest_commit=latest,
         replayed_commit=replayed,
         lag=max(latest - replayed, 0),
+        verification_status=status,
+        verification_detail=detail,
+        verification_at_seq=verdict["at_seq"],
     )
 
 
